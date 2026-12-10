@@ -22,7 +22,8 @@
 
   function loadCatalog() {
     if (!loading) {
-      loading = scripts.reduce((chain, src) => chain.then(() => loadScript(src)), Promise.resolve());
+      // Dynamic scripts with async=false download in parallel and execute in insertion order.
+      loading = Promise.all(scripts.map(loadScript));
     }
     return loading;
   }

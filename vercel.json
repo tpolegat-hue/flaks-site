@@ -128,6 +128,22 @@
   ],
   "redirects": [
     {
+      "source": "/products/flk-05188.html",
+      "has": [{ "type": "query", "key": "lang", "value": "ru" }],
+      "destination": "/ru/products/flk-05167.html",
+      "permanent": true
+    },
+    {
+      "source": "/products/flk-05188.html",
+      "destination": "/products/flk-05167.html",
+      "permanent": true
+    },
+    {
+      "source": "/ru/products/flk-05188.html",
+      "destination": "/ru/products/flk-05167.html",
+      "permanent": true
+    },
+    {
       "source": "/catalog/cat-035603e0f5da.html",
       "destination": "/catalog/sverla-kkh-kitay.html",
       "permanent": true
