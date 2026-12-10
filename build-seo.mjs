@@ -612,6 +612,8 @@ const pageUrls = [
   { loc: `${siteUrl}/articles/stal-r6m5-ta-r6m5k5.html`, priority: "0.7" },
   { loc: `${siteUrl}/articles/diametr-sverdla-pid-rizbu.html`, priority: "0.7" },
   { loc: `${siteUrl}/articles/konus-morze-rozmiry.html`, priority: "0.7" },
+  { loc: `${siteUrl}/articles/zenkivka-90-pid-potainyi-hvynt.html`, priority: "0.7", lastmod: "2026-12-10" },
+  { loc: `${siteUrl}/articles/yak-narizaty-zovnishniu-rizbu-plashkoiu.html`, priority: "0.7", lastmod: "2026-12-10" },
 ];
 const categoryUrls = [];
 const productUrls = [];
@@ -1840,14 +1842,11 @@ for (const file of ["sitemap-pages.xml", "sitemap-categories.xml", "sitemap-prod
 }
 const buildDate = new Date().toISOString().slice(0, 10);
 const touchAllSitemaps = globalThis.process?.env?.SITEMAP_TOUCH === "1";
-let newestLastmod = contentLastmod;
 
 function resolveLastmod(url) {
   const computed = touchAllSitemaps ? buildDate : lastmod(url.lastmod);
   const previous = previousLastmod.get(url.loc);
-  const value = !touchAllSitemaps && previous && previous > computed ? previous : computed;
-  if (value > newestLastmod) newestLastmod = value;
-  return value;
+  return !touchAllSitemaps && previous && previous > computed ? previous : computed;
 }
 
 function sitemapUrlset(urls) {
@@ -2026,19 +2025,27 @@ ${items}
 </rss>
 `;
 }
-function sitemapIndex(files) {
+function sitemapIndex(sitemaps) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${files.map((file) => `  <sitemap><loc>${siteUrl}/${file}</loc><lastmod>${newestLastmod}</lastmod></sitemap>`).join("\n")}
+${sitemaps.map(([file, urls]) => {
+  const updated = urls.map(resolveLastmod).reduce((latest, date) => date > latest ? date : latest, contentLastmod);
+  return `  <sitemap><loc>${siteUrl}/${file}</loc><lastmod>${updated}</lastmod></sitemap>`;
+}).join("\n")}
 </sitemapindex>
 `;
 }
 
 await writeIfChanged(path.join(root, "merchant-feed.xml"), merchantFeed(data.products));
-await writeIfChanged(path.join(root, "sitemap-pages.xml"), sitemapUrlset(pageUrls));
-await writeIfChanged(path.join(root, "sitemap-categories.xml"), sitemapUrlset(categoryUrls));
-await writeIfChanged(path.join(root, "sitemap-products.xml"), sitemapUrlset(productUrls));
-await writeIfChanged(path.join(root, "sitemap.xml"), sitemapIndex(["sitemap-pages.xml", "sitemap-categories.xml", "sitemap-products.xml"]));
+const sitemaps = [
+  ["sitemap-pages.xml", pageUrls],
+  ["sitemap-categories.xml", categoryUrls],
+  ["sitemap-products.xml", productUrls],
+];
+for (const [file, urls] of sitemaps) {
+  await writeIfChanged(path.join(root, file), sitemapUrlset(urls));
+}
+await writeIfChanged(path.join(root, "sitemap.xml"), sitemapIndex(sitemaps));
 await writeIfChanged(
   path.join(root, "robots.txt"),
   `User-agent: *
