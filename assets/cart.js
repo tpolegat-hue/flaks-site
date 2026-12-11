@@ -524,6 +524,7 @@
       renderAll();
       const pageStatus = document.querySelector("[data-cart-page-status]");
       if (pageStatus) pageStatus.textContent = t("sent");
+      window.dispatchEvent(new CustomEvent("flaks-order-accepted"));
     } catch (error) {
       delete form.dataset.cartSubmitting;
       status.dataset.cartSticky = "1";

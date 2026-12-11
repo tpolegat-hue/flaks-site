@@ -11,6 +11,23 @@
   window.gtag("js", new Date());
   window.gtag("config", id);
 
+  if (/^\/articles\/.+\.html$/.test(window.location.pathname)) {
+    document.addEventListener("click", (event) => {
+      const anchor = event.target?.closest?.("a[href]");
+      if (!anchor) return;
+      const url = new URL(anchor.href);
+      if (url.origin !== window.location.origin || !/^\/(?:ru\/)?(?:catalog|products)(?:\/|$)/.test(url.pathname)) return;
+      window.gtag("event", "article_catalog_click", {
+        article_path: window.location.pathname,
+        catalog_path: url.pathname,
+      });
+    }, true);
+  }
+
+  window.addEventListener("flaks-order-accepted", () => {
+    window.gtag("event", "generate_lead", { lead_source: "cart" });
+  });
+
   const script = document.createElement("script");
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
