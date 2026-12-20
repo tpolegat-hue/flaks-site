@@ -34,28 +34,75 @@ module.exports = async function request(req, res) {
       || !/^\d{9,15}$/.test(phone.replace(/\D/g, "")) || typeof name !== "string"
       || !name.trim() || name.length > 80 || typeof note !== "string" || note.length > 2000
       || typeof content !== "string" || !content.length || content.length > maxBytes * 4 / 3
-      || !/^[a-f0-9-]{36}$/.test(id || "") || !["uk","ru"].includes(lang)) return fail(400);
+      || typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id) || !["uk","ru"].includes(lang)) return fail(400);
   const ip = req.headers["x-real-ip"] || req.socket?.remoteAddress || "unknown";
   if (!acceptRequest(ip)) return fail(429);
   const data = Buffer.from(content, "base64");
   if (data.toString("base64") !== content || !validFile(ext, data)) return fail(400);
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return fail(503);
-  try {
-    const result = await fetch("https://api.resend.com/emails", {
-      method: "POST", signal: AbortSignal.timeout(8500),
-      headers: {Authorization:"Bearer " + key, "Content-Type":"application/json", "Idempotency-Key":"rfq-" + id},
+  const filename = "request-" + id + "." + ext;
+  const title = "flaks.com.ua · Запит ціни з файлом";
+  const details = [
+    title, "Мова: " + lang, "Ім’я: " + name, "Телефон: " + phone, "№ " + id
+  ].join("\n");
+  const text = details + "\nКоментар: " + note;
+  const emailEnabled = Boolean(process.env.RESEND_API_KEY);
+  const telegramEnabled = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
+  if (!emailEnabled && !telegramEnabled) return fail(503);
+
+  const [email, telegram] = await Promise.allSettled([
+    emailEnabled && sendEmail({id, phone, title, text, filename, content}),
+    telegramEnabled && sendTelegram({details, text, filename, data})
+  ]);
+  const emailAccepted = email.status === "fulfilled" && email.value === true;
+  const telegramAccepted = telegram.status === "fulfilled" && telegram.value === true;
+  if (!emailAccepted && !telegramAccepted) return fail(502);
+  return res.status(200).json({ok:true, emailAccepted, telegramAccepted});
+}
+
+async function sendEmail({id, phone, title, text, filename, content}) {
+  const result = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    signal: AbortSignal.timeout(8500),
+    headers: {
+      Authorization: "Bearer " + process.env.RESEND_API_KEY,
+      "Content-Type": "application/json",
+      "Idempotency-Key": "rfq-" + id
+    },
+    body: JSON.stringify({
+      from: process.env.RESEND_FROM || "FLAKS <onboarding@resend.dev>",
+      to: [process.env.ORDER_TO_EMAIL || "tpolegat@gmail.com"],
+      subject: title + " · " + phone,
+      text,
+      attachments: [{filename, content}]
+    })
+  });
+  return result.ok && Boolean((await result.json()).id);
+}
+
+async function sendTelegram({details, text, filename, data}) {
+  const api = "https://api.telegram.org/bot" + process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  const signal = AbortSignal.timeout(8500);
+  const document = new FormData();
+  document.set("chat_id", chatId);
+  document.set("document", new Blob([data]), filename);
+  const longNote = text.length > 1024;
+  document.set("caption", longNote ? details + "\nКоментар в окремому повідомленні" : text);
+  const response = await fetch(api + "/sendDocument", {method:"POST", body:document, signal});
+  if (!response.ok) return false;
+  const message = await response.json();
+  if (!message.ok || !message.result?.document?.file_id) return false;
+  if (longNote) {
+    // Preserve the entire comment and associate it with its document.
+    const reply = await fetch(api + "/sendMessage", {
+      method:"POST", signal,
+      headers: {"Content-Type":"application/json"},
       body: JSON.stringify({
-        from: process.env.RESEND_FROM || "FLAKS <onboarding@resend.dev>",
-        to: [process.env.ORDER_TO_EMAIL || "tpolegat@gmail.com"],
-        subject: "flaks.com.ua · Запит ціни з файлом · " + phone,
-        text: ["Сайт: flaks.com.ua", "Мова: " + lang, "Ім’я: " + name, "Телефон: " + phone, "Коментар: " + note].join("\n"),
-        attachments: [{filename:"request-" + id + "." + ext, content}]
+        chat_id:chatId, text, disable_web_page_preview:true,
+        reply_parameters:{message_id:message.result.message_id}
       })
     });
-    if (!result.ok || !(await result.json()).id) return fail(502);
-    return res.status(200).json({ok:true});
-  } catch {
-    return fail(502);
+    return reply.ok && (await reply.json()).ok === true;
   }
+  return true;
 }
