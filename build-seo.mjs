@@ -2052,6 +2052,8 @@ await writeIfChanged(
   path.join(root, "robots.txt"),
   `User-agent: *
 Allow: /
+Disallow: /api/
+
 Sitemap: ${siteUrl}/sitemap.xml
 `,
 );
@@ -2060,21 +2062,25 @@ await writeIfChanged(
   path.join(root, "site.webmanifest"),
   JSON.stringify(
     {
-      name: "FLAKS",
+      id: "/",
+      name: "FLAKS — металообробний інструмент",
       short_name: "FLAKS",
+      lang: "uk",
+      dir: "ltr",
       start_url: "/",
+      scope: "/",
       display: "standalone",
       background_color: "#081016",
       theme_color: "#182028",
-      description: "Каталог металообробного та металлообрабатывающего инструмента FLAKS.",
+      description: "Каталог металообробного інструменту FLAKS: фрези, свердла, мітчики, плашки, розгортки. Ціни в гривні без ПДВ, наявність зі складу у Харкові.",
       icons: [
-        { src: "/assets/icon-192.png", sizes: "192x192", type: "image/png" },
-        { src: "/assets/icon-512.png", sizes: "512x512", type: "image/png" },
+        { src: "/assets/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: "/assets/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       ],
     },
     null,
     2,
-  ),
+  ) + "\n",
 );
 
 console.log(`SEO generated: ${data.categories.length} categories, ${data.products.length} product pages, ${pageUrls.length + categoryUrls.length + productUrls.length} sitemap URLs, ${writtenCount} files written.`);
