@@ -2,9 +2,9 @@
   # Denis's base price list. Site prices are the base multiplied by
   # -PriceMultiplier, so the base file stays the single source of truth and no
   # separate "x N" workbook has to be kept in sync.
-  [string]$ExcelPath = "G:\Прайс Денис\Прайс на инструмент из наличия на 28 августа 2026.xlsx",
+  [string]$ExcelPath = "H:\Прайс на инструмент из наличия 20 дек 26.xlsx",
   [string]$OutDir = ".",
-  [double]$PriceMultiplier = 2.2,
+  [double]$PriceMultiplier = 2.3,
   # SKUs are carried over from this file by product name. Without it the plain
   # sequential numbering shifts on every added or removed row: regenerating the
   # August list keeps only 66 of 12032 SKUs on the same product, so 12k indexed
