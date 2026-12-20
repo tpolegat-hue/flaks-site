@@ -448,6 +448,13 @@ try {
         $nextId++
       }
 
+      # Owner correction for the December workbook only.
+      if ($sku -eq 'FLK-09492' -and $price -eq 7000 -and
+          $nameRu -like '*9359-1331*' -and
+          [IO.Path]::GetFileName($ExcelPath) -eq 'Прайс на инструмент из наличия 20 дек 26.xlsx') {
+        $price = 700
+      }
+
       $product = [ordered]@{
         id = $productId
         sku = $sku
