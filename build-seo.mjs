@@ -614,6 +614,8 @@ const pageUrls = [
   { loc: `${siteUrl}/articles/konus-morze-rozmiry.html`, priority: "0.7" },
   { loc: `${siteUrl}/articles/zenkivka-90-pid-potainyi-hvynt.html`, priority: "0.7", lastmod: "2026-12-10" },
   { loc: `${siteUrl}/articles/yak-narizaty-zovnishniu-rizbu-plashkoiu.html`, priority: "0.7", lastmod: "2026-12-10" },
+  { loc: `${siteUrl}/articles/rozghortka-otvir-pid-dopusk.html`, priority: "0.7", lastmod: "2026-12-20" },
+  { loc: `${siteUrl}/articles/diskova-freza-shyryna-paza.html`, priority: "0.7", lastmod: "2026-12-20" },
 ];
 const categoryUrls = [];
 const productUrls = [];
