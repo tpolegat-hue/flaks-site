@@ -11,7 +11,7 @@
   window.gtag("js", new Date());
   window.gtag("config", id);
 
-  if (/^\/articles\/.+\.html$/.test(window.location.pathname)) {
+  if (/^\/(?:ru\/)?articles\/.+\.html$/.test(window.location.pathname)) {
     document.addEventListener("click", (event) => {
       const anchor = event.target?.closest?.("a[href]");
       if (!anchor) return;

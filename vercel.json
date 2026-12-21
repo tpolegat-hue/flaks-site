@@ -127,6 +127,8 @@
     }
   ],
   "redirects": [
+    {"source":"/articles","has":[{"type":"query","key":"lang","value":"ru"}],"destination":"/ru/articles","permanent":true},
+    {"source":"/articles/:file.html","has":[{"type":"query","key":"lang","value":"ru"}],"destination":"/ru/articles/:file.html","permanent":true},
     {
       "source": "/products/flk-12254.html",
       "has": [{ "type": "query", "key": "lang", "value": "ru" }],

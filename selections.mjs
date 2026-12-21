@@ -114,7 +114,7 @@ export function buildSelections(dir, site, products) {
       const description = t(intros);
       const alternate = selectionPath(slug, !ru);
       const links = items.map(p => prefix + '/products/' + p.sku.toLowerCase() + '.html');
-      const guide = (ru && article === 'znyattia-zadyrok-borfrezoju' ? '/ru' : '') + '/articles/' + article + '.html' + (ru && article !== 'znyattia-zadyrok-borfrezoju' ? '?lang=ru' : '');
+      const guide = (ru ? '/ru' : '') + '/articles/' + article + '.html';
       const schema = {'@context':'https://schema.org','@type':'CollectionPage',url:site+url,name:title,inLanguage:lang,
         mainEntity:{'@type':'ItemList',numberOfItems:items.length,itemListElement:links.map((link,i)=>({'@type':'ListItem',position:i+1,url:site+link,name:items[i].sku}))}};
       const rows = items.map((p,i) => {
@@ -137,7 +137,7 @@ export function buildSelections(dir, site, products) {
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/selection.css">
 <script type="application/ld+json">${JSON.stringify(schema)}</script><script async src="/assets/ga.js"></script>
 </head><body class="pick-guide"><header class="topbar"><a class="brand" href="${prefix || "/"}"><strong>FLAKS</strong></a>
-<nav class="top-actions"><a href="${prefix}/catalog">Каталог</a><a href="/articles${ru?'?lang=ru':''}">${t(['Статті','Статьи'])}</a>
+<nav class="top-actions"><a href="${prefix}/catalog">Каталог</a><a href="${ru?'/ru':''}/articles">${t(['Статті','Статьи'])}</a>
 <a class="pick-lang" href="${alternate}" hreflang="${ru?'uk':'ru'}">${ru?'UA':'RU'}</a></nav></header>
 <main class="seo-page"><header class="seo-hero"><p class="eyebrow">${t(['Підбір інструменту','Подбор инструмента'])}</p>
 <h1>${esc(title)}</h1><p>${esc(description)}</p></header>

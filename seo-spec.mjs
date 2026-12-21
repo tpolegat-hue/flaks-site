@@ -232,7 +232,7 @@ const MATERIALS = [
 ];
 
 const BRANDS = [
-  "ТИЗ", "ВИЗ", "СИЗ", "ХИЗ", "МИЗ", "Владивосток", "Сестрорецк", "Фрезер", "Вильнюс",
+  "Della Ferrera", "ТИЗ", "ВИЗ", "СИЗ", "ХИЗ", "МИЗ", "Владивосток", "Сестрорецк", "Фрезер", "Вильнюс",
   "Gühring", "Guhring", "Guehring", "Dormer", "Poldi", "Bucovice", "Бучовице", "Presto", "Большевик",
 ];
 
@@ -395,7 +395,9 @@ export function parseSpecs(product) {
     : null;
   const dimensions = dims ? dims[0].replace(/\s+/g, "").replace(/х/gi, "×") : "";
 
-  const brand = BRANDS.find((b) => new RegExp(b.replace("ü", "u").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text.replace("ü", "u"))) || "";
+  // Match maker names as words, e.g. "Фрезер" must not match "фрезерный".
+  const normalizedName = text.replace(/ü/gi, "u");
+  const brand = BRANDS.find((b) => new RegExp(`(?:^|[^\\p{L}])${b.replace("ü", "u")}(?![\\p{L}])`, "iu").test(normalizedName)) || "";
   const origin = ORIGINS.find((o) => o.re.test(text)) || null;
   const condition = /(?:^|[\s(])б\s*[\\/.]\s*у(?:[\s).,]|$)/i.test(text) ? "used" : "new";
 
@@ -466,6 +468,12 @@ function joinList(items, lang) {
 // ---------------------------------------------------------------------------
 // buildDescription — 300–800 char SEO description (plain text), per language.
 // ---------------------------------------------------------------------------
+// Localized human-readable prices; machine-readable offers keep their decimal point.
+export function displayPrice(value) {
+  const amount = Number(value);
+  return Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace(".", ",");
+}
+
 function descriptionName(product, ua) {
   const rawName = (ua ? product.nameUa : product.nameRu) || product.nameRu;
   // Keep lists of stamp letters readable in snippets, without a dangling comma.
@@ -476,7 +484,7 @@ export function buildDescription(product, specs, lang) {
   const ua = lang === "ua";
   const purpose = ua ? specs.kind.purposeUa : specs.kind.purposeRu;
   const name = descriptionName(product, ua);
-  const price = Math.round(Number(product.price));
+  const price = displayPrice(product.price);
   const qty = product.qty;
 
   const sentences = [];
@@ -516,15 +524,11 @@ export function buildDescription(product, specs, lang) {
     );
   }
 
-  // 4. Brand / origin trust signal.
-  if (specs.brand || specs.origin) {
-    const maker = specs.brand || (ua ? specs.origin.ua : specs.origin.ru);
-    sentences.push(
-      ua
-        ? `Виробник: ${maker}. Інструмент перевірений і готовий до відвантаження.`
-        : `Производитель: ${maker}. Инструмент проверен и готов к отгрузке.`,
-    );
-  }
+  // An origin is not a manufacturer.
+  if (specs.brand) sentences.push((ua ? "Виробник: " : "Производитель: ") + specs.brand + ".");
+  if (specs.origin) sentences.push(ua
+    ? "Країна походження: " + specs.origin.ua + "."
+    : "Страна происхождения: " + specs.origin.ru + ".");
 
   // 5. Commercial / availability (grounded facts only).
   sentences.push(
@@ -548,7 +552,7 @@ export function buildDescription(product, specs, lang) {
 export function buildMetaDescription(product, specs, lang) {
   const ua = lang === "ua";
   const name = descriptionName(product, ua);
-  const price = Math.round(Number(product.price));
+  const price = displayPrice(product.price);
   const tail = ua
     ? `Ціна ${price} грн без ПДВ, в наявності ${product.qty} шт. Доставка по Україні. Код ${product.sku}.`
     : `Цена ${price} грн без НДС, в наличии ${product.qty} шт. Доставка по Украине. Код ${product.sku}.`;

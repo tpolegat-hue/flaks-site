@@ -7,7 +7,7 @@
   function withLang(href, lang) {
     const url = new URL(href, window.location.href);
     // Catalog and product translations have their own canonical paths.
-    if (/^\/(?:ru\/)?(?:catalog|products)(?:\/|$)/.test(url.pathname)) {
+    if (/^\/(?:ru\/)?(?:catalog|products|articles)(?:\/|$)/.test(url.pathname)) {
       url.pathname = (lang === "ru" ? "/ru" : "") + url.pathname.replace(/^\/ru\//, "/");
       url.searchParams.delete("lang");
     } else if (lang === "ru") url.searchParams.set("lang", "ru");

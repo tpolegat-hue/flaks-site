@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { parseSpecs, buildSpecRows, buildDescription, buildMetaDescription, TOOL_KINDS } from "./seo-spec.mjs";
+import { displayPrice, parseSpecs, buildSpecRows, buildDescription, buildMetaDescription, TOOL_KINDS } from "./seo-spec.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const siteUrl = (globalThis.process?.env?.SITE_URL || "https://www.flaks.com.ua").replace(/\/$/, "");
@@ -45,6 +45,7 @@ async function withWriteRetry(operation, attempts = 8) {
 // Most pages are byte-identical between runs. Skipping those writes keeps the
 // build fast on slow/synced drives and makes a no-op rebuild produce no diff.
 let writtenCount = 0;
+const updatedPaths = new Set();
 async function writeIfChanged(filePath, content) {
   try {
     if ((await fs.readFile(filePath, "utf8")) === content) return false;
@@ -52,6 +53,10 @@ async function writeIfChanged(filePath, content) {
     if (error?.code !== "ENOENT") throw error;
   }
   await withWriteRetry(() => fs.writeFile(filePath, content, "utf8"));
+  if (filePath.endsWith(".html")) {
+    const rel = path.relative(root, filePath).split(path.sep).join("/");
+    updatedPaths.add(siteUrl + "/" + rel.replace(/(?:^|\/)index\.html$/, ""));
+  }
   writtenCount++;
   return true;
 }
@@ -171,7 +176,7 @@ function categoryStats(products) {
   }
   const byCount = [...kinds.entries()].sort((a, b) => b[1] - a[1]);
   return {
-    minPrice: minPrice === Infinity ? 0 : Math.round(minPrice),
+    minPrice: minPrice === Infinity ? 0 : minPrice,
     diaMin: diameters.length ? Math.min(...diameters) : 0,
     diaMax: diameters.length ? Math.max(...diameters) : 0,
     threadMin: threads.length ? Math.min(...threads) : 0,
@@ -255,16 +260,14 @@ function categorySeoTextHtml(category, stats, count, categoriesBySlug) {
     partsUa.push(`Серед виробників: ${stats.brands.join(", ")}.`);
     partsRu.push(`Среди производителей: ${stats.brands.join(", ")}.`);
   }
-  partsUa.push(`Ціни від ${stats.minPrice} грн без ПДВ, відправлення по всій Україні, опт і роздріб, замовлення від 2 000 грн.`);
-  partsRu.push(`Цены от ${stats.minPrice} грн без НДС, отправка по всей Украине, опт и розница, заказ от 2 000 грн.`);
+  partsUa.push(`Ціни від ${displayPrice(stats.minPrice)} грн без ПДВ, відправлення по всій Україні, опт і роздріб, замовлення від 2 000 грн.`);
+  partsRu.push(`Цены от ${displayPrice(stats.minPrice)} грн без НДС, отправка по всей Украине, опт и розница, заказ от 2 000 грн.`);
 
   const related = (RELATED_CATEGORIES[category.slug] || [])
     .map((slug) => categoriesBySlug.get(slug))
     .filter(Boolean)
     .map((c) => `<a href="../catalog/${esc(c.slug)}.html" data-keep-lang>${bilingual(c.ua, c.ru)}</a>`);
   const articles = categoryArticleLinks(category.slug)
-    // Root-absolute: the articles live only at /articles/, and this markup is
-    // reused by both language trees, which sit at different depths.
     .map((a) => `<a href="${esc(a.href)}" data-keep-lang>${bilingual(a.ua, a.ru)}</a>`);
 
   return `<section class="content-section seo-prose">
@@ -285,8 +288,8 @@ function categoryFaq(category, stats, count) {
     {
       qUa: `Скільки коштує ${category.ua.toLowerCase()} в Україні?`,
       qRu: `Сколько стоит ${category.ru.toLowerCase()} в Украине?`,
-      aUa: `У каталозі FLAKS ${count} ${ukPlural(count, "позиція", "позиції", "позицій")} цієї категорії, ціни від ${stats.minPrice} грн без ПДВ. Вартість залежить від розміру, матеріалу та виробника — актуальні ціни в таблиці на цій сторінці (станом на ${contentLastmod}).`,
-      aRu: `В каталоге FLAKS ${count} ${ukPlural(count, "позиция", "позиции", "позиций")} этой категории, цены от ${stats.minPrice} грн без НДС. Стоимость зависит от размера, материала и производителя — актуальные цены в таблице на этой странице (на ${contentLastmod}).`,
+      aUa: `У каталозі FLAKS ${count} ${ukPlural(count, "позиція", "позиції", "позицій")} цієї категорії, ціни від ${displayPrice(stats.minPrice)} грн без ПДВ. Вартість залежить від розміру, матеріалу та виробника — актуальні ціни в таблиці на цій сторінці (станом на ${contentLastmod}).`,
+      aRu: `В каталоге FLAKS ${count} ${ukPlural(count, "позиция", "позиции", "позиций")} этой категории, цены от ${displayPrice(stats.minPrice)} грн без НДС. Стоимость зависит от размера, материала и производителя — актуальные цены в таблице на этой странице (на ${contentLastmod}).`,
     },
     {
       qUa: `Чи відправляєте інструмент по Україні?`,
@@ -437,7 +440,7 @@ function page(titleUk, descriptionUk, body, jsonLd, pathname, titleRu = titleUk,
     <meta name="google-site-verification" content="ktStUU9o0Pp1VxKn6AknzUox_oK7NCcKQa6A4uee4-I" />
     <title>${escText(title)}</title>
     <meta name="description" content="${esc(description)}">
-    <meta name="robots" content="index,follow">
+    <meta name="robots" content="index,follow,max-image-preview:large">
     <meta property="og:title" content="${esc(title)}">
     <meta property="og:description" content="${esc(description)}">
     <meta property="og:type" content="${esc(og.type || "website")}">
@@ -474,7 +477,7 @@ function page(titleUk, descriptionUk, body, jsonLd, pathname, titleRu = titleUk,
         <a class="contact-link" href="${shared}delivery.html" data-keep-lang><span data-lang-content="uk">Доставка</span><span data-lang-content="ru" hidden>Доставка</span></a>
         <a class="contact-link" href="${shared}payment.html" data-keep-lang><span data-lang-content="uk">Оплата</span><span data-lang-content="ru" hidden>Оплата</span></a>
         <a class="contact-link" href="${shared}contacts.html" data-keep-lang><span data-lang-content="uk">Контакти</span><span data-lang-content="ru" hidden>Контакты</span></a>
-        <a class="contact-link" href="${shared}articles" data-keep-lang><span data-lang-content="uk">Статті</span><span data-lang-content="ru" hidden>Статьи</span></a>
+        <a class="contact-link" href="${lang === "ru" ? "/ru" : ""}/articles" data-keep-lang><span data-lang-content="uk">Статті</span><span data-lang-content="ru" hidden>Статьи</span></a>
         <a class="contact-link" href="tel:+380675453115">+380 67 545 31 15</a>
         <a class="contact-link" href="mailto:tpolegat@gmail.com">tpolegat@gmail.com</a>
         <button class="cart-nav-button" type="button" data-cart-open><span data-lang-content="uk">Кошик</span><span data-lang-content="ru" hidden>Корзина</span><strong data-cart-count>0</strong></button>
@@ -509,11 +512,21 @@ function page(titleUk, descriptionUk, body, jsonLd, pathname, titleRu = titleUk,
   const localized = html
     .replaceAll("@@BREADCRUMB@@", lang === "ru" ? "Навигационная цепочка" : "Навігаційний ланцюжок")
     .replaceAll("@@PAGINATION@@", lang === "ru" ? "Страницы каталога" : "Сторінки каталогу");
-  return singleLanguage(localized, lang);
+  const links = lang === "ru"
+    ? localized.replaceAll('href="/articles/', 'href="/ru/articles/')
+    : localized;
+  return singleLanguage(links, lang);
 }
 
 function productJsonLd(product, specs) {
-  const brand = specs.brand || "FLAKS";
+  // Reuse the localized table. Brand, material, category and stock have dedicated fields.
+  const properties = buildSpecRows(product, specs)
+    .filter(row => !["Категорія", "Виробник", "Матеріал", "Стан", "Код товару", "Наявність"].includes(row.labelUa))
+    .map(row => ({
+      "@type": "PropertyValue",
+      name: inLang(row.labelUa, row.labelRu),
+      value: inLang(row.valueUa, row.valueRu),
+    }));
   const material = specs.materials.map((m) => m.code).join(" / ");
   return {
     "@context": "https://schema.org",
@@ -521,8 +534,8 @@ function productJsonLd(product, specs) {
     name: inLang(product.nameUa, product.nameRu),
     alternateName: inLang(product.nameRu, product.nameUa),
     sku: product.sku,
-    mpn: product.sku,
-    brand: { "@type": "Brand", name: brand },
+    ...(specs.brand ? { brand: { "@type": "Brand", name: specs.brand } } : {}),
+    additionalProperty: properties,
     ...(material ? { material } : {}),
     category: inLang(product.categoryUa, product.categoryRu),
     image: merchantImageUrl(product),
@@ -531,6 +544,7 @@ function productJsonLd(product, specs) {
     offers: {
       "@type": "Offer",
       priceCurrency: "UAH",
+      inventoryLevel: { "@type": "QuantitativeValue", value: Number(product.qty), unitCode: "H87" },
       price: price(product.price),
       priceValidUntil,
       itemCondition: specs.condition === "used" ? "https://schema.org/UsedCondition" : "https://schema.org/NewCondition",
@@ -621,8 +635,9 @@ const pageUrls = [
 for (const url of buildSelections(root, siteUrl, data.products)) {
   pageUrls.push({ loc: url, priority: "0.8", lastmod: [data.generatedAt?.slice(0,10), "2026-12-21"].filter(Boolean).sort().at(-1) });
 }
-for (const slug of ["rozghortka-otvir-pid-dopusk","diskova-freza-shyryna-paza","zenkivka-90-pid-potainyi-hvynt","yak-narizaty-zovnishniu-rizbu-plashkoiu"]) {
-  pageUrls.push({ loc: siteUrl + "/ru/articles/" + slug + ".html", priority: "0.7", lastmod: "2026-12-21" });
+for (const page of pageUrls.filter(p => p.loc.startsWith(siteUrl + "/articles"))) {
+  page.lastmod = "2026-12-21";
+  pageUrls.push({ ...page, loc: page.loc.replace(siteUrl, siteUrl + "/ru") });
 }
 const categoryUrls = [];
 const productUrls = [];
@@ -919,25 +934,25 @@ for (const category of data.categories.filter((item) => item.count > 0)) {
     // wording and stay inside the length a search result actually shows.
     const title = isFirstPage
       ? fittingTitle([
-          `${category.ua} — купити в Україні, ціна від ${stats.minPrice} грн | FLAKS`,
-          `${category.ua} — ціна від ${stats.minPrice} грн | FLAKS`,
+          `${category.ua} — купити в Україні, ціна від ${displayPrice(stats.minPrice)} грн | FLAKS`,
+          `${category.ua} — ціна від ${displayPrice(stats.minPrice)} грн | FLAKS`,
           `${category.ua} — купити | FLAKS`,
           `${category.ua} | FLAKS`,
         ])
       : `${category.ua}${pageSuffixUk} | FLAKS`;
     const titleRu = isFirstPage
       ? fittingTitle([
-          `${category.ru} купить в Украине, цена от ${stats.minPrice} грн | FLAKS`,
-          `${category.ru} — цена от ${stats.minPrice} грн | FLAKS`,
+          `${category.ru} купить в Украине, цена от ${displayPrice(stats.minPrice)} грн | FLAKS`,
+          `${category.ru} — цена от ${displayPrice(stats.minPrice)} грн | FLAKS`,
           `${category.ru} — купить | FLAKS`,
           `${category.ru} | FLAKS`,
         ])
       : `${category.ru}${pageSuffixRu} | FLAKS`;
     const description = isFirstPage
-      ? `${category.ua}: ${products.length} ${ukPlural(products.length, "позиція", "позиції", "позицій")} зі складу у Харкові, ціна від ${stats.minPrice} грн без ПДВ. Відправлення по всій Україні, опт і роздріб.`
+      ? `${category.ua}: ${products.length} ${ukPlural(products.length, "позиція", "позиції", "позицій")} зі складу у Харкові, ціна від ${displayPrice(stats.minPrice)} грн без ПДВ. Відправлення по всій Україні, опт і роздріб.`
       : `${category.ua}: позиції ${rangeStart}-${rangeEnd} із ${products.length} зі складу. Ціни в гривні без ПДВ, заявки через email або телефон.`;
     const descriptionRu = isFirstPage
-      ? `${category.ru}: ${products.length} ${ukPlural(products.length, "позиция", "позиции", "позиций")} со склада в Харькове, цена от ${stats.minPrice} грн без НДС. Отправка по всей Украине, опт и розница.`
+      ? `${category.ru}: ${products.length} ${ukPlural(products.length, "позиция", "позиции", "позиций")} со склада в Харькове, цена от ${displayPrice(stats.minPrice)} грн без НДС. Отправка по всей Украине, опт и розница.`
       : `${category.ru}: позиции ${rangeStart}-${rangeEnd} из ${products.length} со склада. Цены в гривне без НДС, заявки через email или телефон.`;
     const faq = isFirstPage ? categoryFaq(category, stats, products.length) : null;
     const body = `${categoryBreadcrumbHtml(category, pageNumber)}
@@ -1062,8 +1077,8 @@ function sectionSeoTextHtml(section, stats, count) {
     partsUa.push(`Серед виробників: ${stats.brands.join(", ")}.`);
     partsRu.push(`Среди производителей: ${stats.brands.join(", ")}.`);
   }
-  partsUa.push(`Ціни від ${stats.minPrice} грн без ПДВ, відправлення по всій Україні, опт і роздріб, замовлення від 2 000 грн.`);
-  partsRu.push(`Цены от ${stats.minPrice} грн без НДС, отправка по всей Украине, опт и розница, заказ от 2 000 грн.`);
+  partsUa.push(`Ціни від ${displayPrice(stats.minPrice)} грн без ПДВ, відправлення по всій Україні, опт і роздріб, замовлення від 2 000 грн.`);
+  partsRu.push(`Цены от ${displayPrice(stats.minPrice)} грн без НДС, отправка по всей Украине, опт и розница, заказ от 2 000 грн.`);
 
   const links = [
     `<a href="../catalog/${esc(section.category.slug)}.html" data-keep-lang>${bilingual(
@@ -1100,25 +1115,25 @@ for (const sections of sectionsByCategory.values()) {
 
       const title = isFirstPage
         ? fittingTitle([
-            `${section.ua} — купити в Україні, ціна від ${stats.minPrice} грн | FLAKS`,
-            `${section.ua} — ціна від ${stats.minPrice} грн | FLAKS`,
+            `${section.ua} — купити в Україні, ціна від ${displayPrice(stats.minPrice)} грн | FLAKS`,
+            `${section.ua} — ціна від ${displayPrice(stats.minPrice)} грн | FLAKS`,
             `${section.ua} — купити | FLAKS`,
             `${section.ua} | FLAKS`,
           ])
         : `${section.ua}, сторінка ${pageNumber} | FLAKS`;
       const titleRu = isFirstPage
         ? fittingTitle([
-            `${section.ru} купить в Украине, цена от ${stats.minPrice} грн | FLAKS`,
-            `${section.ru} — цена от ${stats.minPrice} грн | FLAKS`,
+            `${section.ru} купить в Украине, цена от ${displayPrice(stats.minPrice)} грн | FLAKS`,
+            `${section.ru} — цена от ${displayPrice(stats.minPrice)} грн | FLAKS`,
             `${section.ru} — купить | FLAKS`,
             `${section.ru} | FLAKS`,
           ])
         : `${section.ru}, страница ${pageNumber} | FLAKS`;
       const description = isFirstPage
-        ? `${section.ua}: ${products.length} ${ukPlural(products.length, "позиція", "позиції", "позицій")} зі складу у Харкові, ціна від ${stats.minPrice} грн без ПДВ. Розділ категорії «${section.category.ua}», відправлення по всій Україні.`
+        ? `${section.ua}: ${products.length} ${ukPlural(products.length, "позиція", "позиції", "позицій")} зі складу у Харкові, ціна від ${displayPrice(stats.minPrice)} грн без ПДВ. Розділ категорії «${section.category.ua}», відправлення по всій Україні.`
         : `${section.ua}: позиції ${rangeStart}-${rangeEnd} із ${products.length} зі складу. Ціни в гривні без ПДВ, заявки через email або телефон.`;
       const descriptionRu = isFirstPage
-        ? `${section.ru}: ${products.length} ${ukPlural(products.length, "позиция", "позиции", "позиций")} со склада в Харькове, цена от ${stats.minPrice} грн без НДС. Раздел категории «${section.category.ru}», отправка по всей Украине.`
+        ? `${section.ru}: ${products.length} ${ukPlural(products.length, "позиция", "позиции", "позиций")} со склада в Харькове, цена от ${displayPrice(stats.minPrice)} грн без НДС. Раздел категории «${section.category.ru}», отправка по всей Украине.`
         : `${section.ru}: позиции ${rangeStart}-${rangeEnd} из ${products.length} со склада. Цены в гривне без НДС, заявки через email или телефон.`;
 
       const body = `${sectionBreadcrumbHtml(section, pageNumber)}
@@ -1279,8 +1294,8 @@ function facetSeoTextHtml(facet, stats, count) {
     partsUa.push(`Серед виробників: ${stats.brands.join(", ")}.`);
     partsRu.push(`Среди производителей: ${stats.brands.join(", ")}.`);
   }
-  partsUa.push(`Ціни від ${stats.minPrice} грн без ПДВ, відправлення по всій Україні, опт і роздріб.`);
-  partsRu.push(`Цены от ${stats.minPrice} грн без НДС, отправка по всей Украине, опт и розница.`);
+  partsUa.push(`Ціни від ${displayPrice(stats.minPrice)} грн без ПДВ, відправлення по всій Україні, опт і роздріб.`);
+  partsRu.push(`Цены от ${displayPrice(stats.minPrice)} грн без НДС, отправка по всей Украине, опт и розница.`);
 
   const links = [
     `<a href="../catalog/${esc(facet.category.slug)}.html" data-keep-lang>${bilingual(
@@ -1317,16 +1332,16 @@ for (const facets of facetsByCategory.values()) {
 
       const title = isFirstPage
         ? fittingTitle([
-            `${facet.ua} — купити в Україні, ціна від ${stats.minPrice} грн | FLAKS`,
-            `${facet.ua} — ціна від ${stats.minPrice} грн | FLAKS`,
+            `${facet.ua} — купити в Україні, ціна від ${displayPrice(stats.minPrice)} грн | FLAKS`,
+            `${facet.ua} — ціна від ${displayPrice(stats.minPrice)} грн | FLAKS`,
             `${facet.ua} — купити | FLAKS`,
             `${facet.ua} | FLAKS`,
           ])
         : `${facet.ua}, сторінка ${pageNumber} | FLAKS`;
       const titleRu = isFirstPage
         ? fittingTitle([
-            `${facet.ru} купить в Украине, цена от ${stats.minPrice} грн | FLAKS`,
-            `${facet.ru} — цена от ${stats.minPrice} грн | FLAKS`,
+            `${facet.ru} купить в Украине, цена от ${displayPrice(stats.minPrice)} грн | FLAKS`,
+            `${facet.ru} — цена от ${displayPrice(stats.minPrice)} грн | FLAKS`,
             `${facet.ru} — купить | FLAKS`,
             `${facet.ru} | FLAKS`,
           ])
@@ -1334,10 +1349,10 @@ for (const facets of facetsByCategory.values()) {
       const facetKind = FACET_KINDS[facet.kind];
       const facetValue = facet.kind === "thread" ? facet.suffix : facet.suffix.replace("модуль ", "");
       const description = isFirstPage
-        ? `${facet.category.ua} ${facetKind.withUa} ${facetValue}: ${products.length} ${ukPlural(products.length, "позиція", "позиції", "позицій")} зі складу у Харкові, ціна від ${stats.minPrice} грн без ПДВ. Відправлення по всій Україні, опт і роздріб.`
+        ? `${facet.category.ua} ${facetKind.withUa} ${facetValue}: ${products.length} ${ukPlural(products.length, "позиція", "позиції", "позицій")} зі складу у Харкові, ціна від ${displayPrice(stats.minPrice)} грн без ПДВ. Відправлення по всій Україні, опт і роздріб.`
         : `${facet.ua}: позиції ${rangeStart}-${rangeEnd} із ${products.length} зі складу. Ціни в гривні без ПДВ.`;
       const descriptionRu = isFirstPage
-        ? `${facet.category.ru} ${facetKind.withRu} ${facetValue}: ${products.length} ${ukPlural(products.length, "позиция", "позиции", "позиций")} со склада в Харькове, цена от ${stats.minPrice} грн без НДС. Отправка по всей Украине, опт и розница.`
+        ? `${facet.category.ru} ${facetKind.withRu} ${facetValue}: ${products.length} ${ukPlural(products.length, "позиция", "позиции", "позиций")} со склада в Харькове, цена от ${displayPrice(stats.minPrice)} грн без НДС. Отправка по всей Украине, опт и розница.`
         : `${facet.ru}: позиции ${rangeStart}-${rangeEnd} из ${products.length} со склада. Цены в гривне без НДС.`;
 
       const body = `${facetBreadcrumbHtml(facet, pageNumber)}
@@ -1430,7 +1445,7 @@ function categoryCardsHtml(prefix) {
   return categorySummaries
     .map(
       ({ category, count, minPrice }) => `<a href="${prefix}${esc(category.slug)}.html" data-keep-lang>
-        <strong>${bilingual(`${category.ua} — від ${minPrice} грн`, `${category.ru} — от ${minPrice} грн`)}</strong>
+        <strong>${bilingual(`${category.ua} — від ${displayPrice(minPrice)} грн`, `${category.ru} — от ${displayPrice(minPrice)} грн`)}</strong>
         <span>${groupDigits(count)}</span>
       </a>`,
     )
@@ -1444,17 +1459,17 @@ function categoryCardsHtml(prefix) {
   const catRu = ukPlural(categorySummaries.length, "категория", "категории", "категорий");
 
   const title = fittingTitle([
-    `Каталог металорізального інструменту — ${categorySummaries.length} ${catUa}, ціна від ${catalogMinPrice} грн | FLAKS`,
+    `Каталог металорізального інструменту — ${categorySummaries.length} ${catUa}, ціна від ${displayPrice(catalogMinPrice)} грн | FLAKS`,
     `Каталог металорізального інструменту — ${categorySummaries.length} ${catUa} | FLAKS`,
     `Каталог металорізального інструменту | FLAKS`,
   ]);
   const titleRu = fittingTitle([
-    `Каталог металлорежущего инструмента — ${categorySummaries.length} ${catRu}, цена от ${catalogMinPrice} грн | FLAKS`,
+    `Каталог металлорежущего инструмента — ${categorySummaries.length} ${catRu}, цена от ${displayPrice(catalogMinPrice)} грн | FLAKS`,
     `Каталог металлорежущего инструмента — ${categorySummaries.length} ${catRu} | FLAKS`,
     `Каталог металлорежущего инструмента | FLAKS`,
   ]);
-  const description = `Каталог FLAKS: ${categorySummaries.length} ${catUa} та ${groupDigits(catalogTotalCount)} ${posUa} металорізального інструменту зі складу у Харкові. Мітчики, плашки, свердла, фрези, розгортки та зенкери. Ціни в гривні без ПДВ, від ${catalogMinPrice} грн.`;
-  const descriptionRu = `Каталог FLAKS: ${categorySummaries.length} ${catRu} и ${groupDigits(catalogTotalCount)} ${posRu} металлорежущего инструмента со склада в Харькове. Метчики, плашки, сверла, фрезы, развертки и зенкеры. Цены в гривне без НДС, от ${catalogMinPrice} грн.`;
+  const description = `Каталог FLAKS: ${categorySummaries.length} ${catUa} та ${groupDigits(catalogTotalCount)} ${posUa} металорізального інструменту зі складу у Харкові. Мітчики, плашки, свердла, фрези, розгортки та зенкери. Ціни в гривні без ПДВ, від ${displayPrice(catalogMinPrice)} грн.`;
+  const descriptionRu = `Каталог FLAKS: ${categorySummaries.length} ${catRu} и ${groupDigits(catalogTotalCount)} ${posRu} металлорежущего инструмента со склада в Харькове. Метчики, плашки, сверла, фрезы, развертки и зенкеры. Цены в гривне без НДС, от ${displayPrice(catalogMinPrice)} грн.`;
 
   const articles = Object.values(ARTICLE_LINKS)
     .map((article) => `<a href="${esc(article.href)}" data-keep-lang>${bilingual(article.ua, article.ru)}</a>`)
@@ -1820,7 +1835,7 @@ for (const product of data.products) {
   const body = `${breadcrumbHtml(product)}
     <section class="seo-hero seo-product-hero">
       <div class="seo-product-media">
-        <img src="${esc(merchantImageRelPath(product))}" alt="${esc(product.nameUa)}" fetchpriority="high" width="360" height="360">
+        <img src="${esc(merchantImageRelPath(product))}" alt="@@PRODUCT_ALT@@" fetchpriority="high" width="360" height="360">
       </div>
       <div class="seo-product-info">
         <p class="eyebrow">${bilingual(product.categoryUa, product.categoryRu)}</p>
@@ -1850,7 +1865,7 @@ for (const product of data.products) {
       html: page(
         title,
         description,
-        body,
+        body.replace("@@PRODUCT_ALT@@", () => esc(inLang(product.nameUa, product.nameRu))),
         [productJsonLd(product, specs), breadcrumbJsonLd(product)],
         productPath,
         titleRu,
@@ -1909,7 +1924,7 @@ const buildDate = new Date().toISOString().slice(0, 10);
 const touchAllSitemaps = globalThis.process?.env?.SITEMAP_TOUCH === "1";
 
 function resolveLastmod(url) {
-  const computed = touchAllSitemaps ? buildDate : lastmod(url.lastmod);
+  const computed = touchAllSitemaps || updatedPaths.has(url.loc) ? buildDate : lastmod(url.lastmod);
   const previous = previousLastmod.get(url.loc);
   return !touchAllSitemaps && previous && previous > computed ? previous : computed;
 }
@@ -2007,18 +2022,7 @@ function merchantSize(product) {
 }
 
 function merchantBrand(product) {
-  const text = `${product.nameRu || ""} ${product.nameUa || ""}`;
-  const brands = [
-    "Della Ferrera",
-    "Сестрорецк",
-    "Владивосток",
-    "ВИЗ",
-    "Bucovice",
-    "Presto",
-    "Gühring",
-    "Guhring",
-  ];
-  return brands.find((brand) => new RegExp(brand.replace("ü", "u"), "i").test(text)) || "";
+  return specsBySku.get(product.sku).brand;
 }
 
 function merchantPriorityLabel(product) {
@@ -2069,7 +2073,6 @@ function merchantFeed(products) {
       <g:price>${price(product.price)} UAH</g:price>
       <g:condition>${condition}</g:condition>
       <g:google_product_category>${esc(merchantGoogleProductCategory(product))}</g:google_product_category>
-      <g:mpn>${esc(product.sku)}</g:mpn>
       ${merchantBrand(product) ? `<g:brand>${esc(merchantBrand(product))}</g:brand>` : ""}
       ${merchantMaterial(product) ? `<g:material>${esc(merchantMaterial(product))}</g:material>` : ""}
       <g:product_type>${esc(merchantText(product.categoryUa || product.categoryRu, 750))}</g:product_type>
@@ -2085,7 +2088,7 @@ function merchantFeed(products) {
     <title>FLAKS product feed</title>
     <link>${esc(siteUrl)}</link>
     <description>Metalworking tools available from FLAKS</description>
-${items}
+${items.replace(/^ +$/gm, '')}
   </channel>
 </rss>
 `;

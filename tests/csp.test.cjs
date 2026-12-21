@@ -32,6 +32,7 @@ test('every executable inline script is covered by a CSP hash', () => {
     ...htmlFiles(path.join('ru', 'products')),
     ...htmlFiles(path.join('ru', 'catalog')),
     ...htmlFiles('articles'),
+    ...htmlFiles(path.join('ru', 'articles')),
     ...htmlFiles('.'),
   ];
   const unknown = new Map();
@@ -54,6 +55,7 @@ test('every local script reference exists on disk', () => {
     ...htmlFiles('products').slice(0, 5),
     ...htmlFiles('catalog').slice(0, 5),
     ...htmlFiles('articles'),
+    ...htmlFiles(path.join('ru', 'articles')),
     ...htmlFiles('.'),
   ];
   for (const file of files) {

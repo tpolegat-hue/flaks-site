@@ -742,7 +742,7 @@ function updateLanguageLinks() {
   document.querySelectorAll("a[data-keep-lang]").forEach((link) => {
     const url = new URL(link.getAttribute("href"), window.location.href);
     // Catalog and product translations have their own canonical paths.
-    if (/^\/(?:ru\/)?(?:catalog|products)(?:\/|$)/.test(url.pathname)) {
+    if (/^\/(?:ru\/)?(?:catalog|products|articles)(?:\/|$)/.test(url.pathname)) {
       url.pathname = (state.lang === "ru" ? "/ru" : "") + url.pathname.replace(/^\/ru\//, "/");
       url.searchParams.delete("lang");
     } else if (state.lang === "ru") url.searchParams.set("lang", "ru");
