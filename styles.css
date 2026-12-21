@@ -1900,3 +1900,5 @@ html[data-theme=dark] :is(.rfq-bar,.rfq-dialog) a{color:#91d5ff}
 }
 html:not([data-theme="dark"]) .stats div::after {background:linear-gradient(120deg,#031120a6,#03112073)}
 html:not([data-theme="dark"]) .trust-card::after {background:#061b2b91}
+
+.article-card[hidden], .pick-links [hidden] { display:none!important }

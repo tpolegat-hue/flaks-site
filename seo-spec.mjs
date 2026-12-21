@@ -552,9 +552,14 @@ export function buildMetaDescription(product, specs, lang) {
   const tail = ua
     ? `Ціна ${price} грн без ПДВ, в наявності ${product.qty} шт. Доставка по Україні. Код ${product.sku}.`
     : `Цена ${price} грн без НДС, в наличии ${product.qty} шт. Доставка по Украине. Код ${product.sku}.`;
-  let text = `${name}. ${tail}`;
-  if (text.length > 165) text = text.slice(0, 162).replace(/\s+\S*$/, "") + "…";
-  return text;
+  const full = name + ". " + tail;
+  if (full.length <= 165) return full;
+  const offer = price + " грн " + (ua ? "без ПДВ" : "без НДС") + " · " + product.qty + " шт. · " + product.sku;
+  if (name.length + offer.length + 3 <= 170) return name + " — " + offer;
+  const limit = 165 - offer.length - 4;
+  const end = name.lastIndexOf(" ", limit);
+  const prefix = end > 20 ? name.slice(0, end) : name.slice(0, limit);
+  return prefix.replace(/[,;:.]+$/, "") + "… — " + offer;
 }
 
 export { TOOL_KINDS };

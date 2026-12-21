@@ -31,3 +31,5 @@ tests/
 docs/
 audit-site.mjs
 optimize-images.py
+
+selections.mjs

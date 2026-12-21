@@ -1,3 +1,4 @@
+import { buildSelections, selections, selectionPath } from "./selections.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -617,6 +618,12 @@ const pageUrls = [
   { loc: `${siteUrl}/articles/rozghortka-otvir-pid-dopusk.html`, priority: "0.7", lastmod: "2026-12-20" },
   { loc: `${siteUrl}/articles/diskova-freza-shyryna-paza.html`, priority: "0.7", lastmod: "2026-12-20" },
 ];
+for (const url of buildSelections(root, siteUrl, data.products)) {
+  pageUrls.push({ loc: url, priority: "0.8", lastmod: [data.generatedAt?.slice(0,10), "2026-12-21"].filter(Boolean).sort().at(-1) });
+}
+for (const slug of ["rozghortka-otvir-pid-dopusk","diskova-freza-shyryna-paza","zenkivka-90-pid-potainyi-hvynt","yak-narizaty-zovnishniu-rizbu-plashkoiu"]) {
+  pageUrls.push({ loc: siteUrl + "/ru/articles/" + slug + ".html", priority: "0.7", lastmod: "2026-12-21" });
+}
 const categoryUrls = [];
 const productUrls = [];
 const categoryPageWrites = [];
@@ -1465,6 +1472,7 @@ function categoryCardsHtml(prefix) {
       </section>
       <section class="content-section">
         <h2>${bilingual("Категорії інструменту", "Категории инструмента")}</h2>
+        <nav class="pick-links">${selections.map(([slug,titles]) => `<a href="${selectionPath(slug,true)}">${escText(titles[1])}</a>`).join(" · ")}</nav>
         <div class="category-links">
         ${categoryCardsHtml(lang === "ru" ? "/ru/catalog/" : "/catalog/")}
         </div>
@@ -1747,16 +1755,56 @@ for (const key of ["nameUa", "nameRu"]) {
   }
 }
 
+// Compact only long titles. Keep full specifications in h1, cart and structured data.
+function compactToolName(name) {
+  return name.trim().replace(/(^|\s)[фФØ]\s*(?=\d)/g, "$1Ø")
+    .replace(/(^|\s)([МM])\s+(?=\d)/g, "$1$2")
+    .replace(/(\d)[xх](?=\d)/gi, "$1×")
+    .replace(/(Ø\d+)\.0(?=[ ×]|$)/g, "$1")
+    .replace(/\s+\(?(?:в )?(?:оригинальной упаковке|оригінальній упаковці|оригинальная упаковка|оригінальна упаковка)\)?/gi, "")
+    .replace(/комплект (?:из|із|з) (\d+)(?:-х)? (?:штук|штуки|шт\.?)/gi, "компл. $1 шт.")
+    .replace(/([zZ])\s*=\s*(\d+)/g, "$1$2")
+    .replace(/\s+/g, " ").replace(/[,;.\s]+$/, "");
+}
+
 function productTitle(product, lang) {
   const ru = lang === "ru";
   const key = ru ? "nameRu" : "nameUa";
   const name = product[key];
-  if (repeatedNames.has(key + ":" + name)) return name + " | " + product.sku;
-  return fittingTitle([
+  const repeated = repeatedNames.has(key + ":" + name);
+  const normal = repeated ? name + " | " + product.sku : fittingTitle([
     name + (ru ? " купить в Украине" : " купити в Україні") + " | FLAKS",
     name + (ru ? " купить" : " купити") + " | FLAKS",
     product.nameUa === product.nameRu ? (ru ? "Купить " : "Купити ") + name + " | FLAKS" : name + " | FLAKS",
   ]);
+  if (normal.length <= 70) return normal;
+  const short = compactToolName(name);
+  const suffix = " | " + product.sku;
+  if (short.length + suffix.length <= 70) return short + suffix;
+  // Keep the full name when a negative specification could be misrepresented.
+  const negativeFeature = short.match(/(?:^|\s)(без (?:ступицы|ступици|маточини|центровочного отверстия|центрувального отвору|шпонкового паза|шпоночного паза|квадрата|різьби|резьбы))(?=\s|[,.;)]|$)/i)?.[1];
+  const otherNotes = negativeFeature ? short.replace(negativeFeature, "") : short;
+  if (/\b(?:not|without)\b|(?:^|\s)(?:не|без)\s/i.test(otherNotes)) {
+    return short + suffix;
+  }
+  // Prefer complete names. Keep the SKU when a specification is too long.
+  const words = short.replace(/\s*\([^()]*\)/g, " ").trim().split(/\s+/);
+  const size = words.findIndex(word => /\d/.test(word));
+  if (size < 1 || size > 8) return normal;
+  // A size or a material may stand on its own. Avoid partial phrases such as
+  // “с наружным” or an orphaned number from “исп. 2”.
+  const lead = words.slice(0, size + 1);
+  const details = words.slice(size + 1);
+  if (/^(?:мм|mm|дюйма?|зубьев|зубів|ниток|гр\.?)$/i.test(details[0])) lead.push(details.shift());
+  const kit = short.match(/компл[.] [0-9]+ шт[.]?/i);
+  if (kit) lead.push(kit[0]);
+  if (negativeFeature && !lead.join(" ").includes(negativeFeature)) lead.push(negativeFeature);
+  if (lead.join(" ").length + suffix.length > 70) return short + suffix;
+  const tokens = details.filter(x => !(kit && /^z/i.test(x)) && /^(?:Ø\d+(?:[.,]\d+)?(?:×\d+(?:[.,]\d+)?)*|\d+(?:[.,]\d+)?(?:×\d+(?:[.,]\d+)?)+(?:мм)?|[рp]\d+[а-яa-z0-9]+|[вb][кk]\d+[-а-яa-z0-9]*|HSS[-a-z0-9]*|[кk][мm]\d|[hн]\d+|\d+[hн]|z\d+|левый|лівий|левое|ліве|левая|ліва|глухий|глухой|сквозной|наскрізний|[аa]\d|[rR]\d+(?:[.,]\d+)?)$/i.test(x));
+  for (const token of new Set(tokens)) {
+    if (!lead.includes(token) && lead.join(" ").length + suffix.length + 1 + token.length <= 70) lead.push(token);
+  }
+  return lead.join(" ").replace(/[,;:.]+$/, "") + suffix;
 }
 
 const productPageWrites = [];
@@ -1764,7 +1812,8 @@ const productPageWrites = [];
 for (const product of data.products) {
   const specs = specsBySku.get(product.sku);
   const title = productTitle(product, "uk");
-  const titleRu = productTitle(product, "ru");
+  const russianTitle = productTitle(product, "ru");
+  const titleRu = russianTitle === title ? "Купить " + russianTitle : russianTitle;
   const description = buildMetaDescription(product, specs, "ua");
   const descriptionRu = buildMetaDescription(product, specs, "ru");
   const body = `${breadcrumbHtml(product)}
