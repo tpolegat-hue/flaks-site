@@ -1472,7 +1472,7 @@ function categoryCardsHtml(prefix) {
       </section>
       <section class="content-section">
         <h2>${bilingual("Категорії інструменту", "Категории инструмента")}</h2>
-        <nav class="pick-links">${selections.map(([slug,titles]) => `<a href="${selectionPath(slug,true)}">${escText(titles[1])}</a>`).join(" · ")}</nav>
+        <nav class="pick-links">${selections.map(([slug,titles]) => `<a href="${selectionPath(slug,lang === "ru")}">${escText(titles[Number(lang === "ru")])}</a>`).join(" · ")}</nav>
         <div class="category-links">
         ${categoryCardsHtml(lang === "ru" ? "/ru/catalog/" : "/catalog/")}
         </div>
@@ -1580,6 +1580,7 @@ function categoryCardsHtml(prefix) {
       </section>
       <section class="content-section">
         <h2>${bilingual("Категорії інструменту", "Категории инструмента")}</h2>
+        <nav class="pick-links">${selections.map(([slug,titles]) => `<a href="${selectionPath(slug,true)}">${escText(titles[1])}</a>`).join(" · ")}</nav>
         <div class="category-links">
         ${categoryCardsHtml("/ru/catalog/")}
         </div>
