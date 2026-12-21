@@ -466,10 +466,16 @@ function joinList(items, lang) {
 // ---------------------------------------------------------------------------
 // buildDescription — 300–800 char SEO description (plain text), per language.
 // ---------------------------------------------------------------------------
+function descriptionName(product, ua) {
+  const rawName = (ua ? product.nameUa : product.nameRu) || product.nameRu;
+  // Keep lists of stamp letters readable in snippets, without a dangling comma.
+  return rawName.includes('", "') ? rawName.replace(/"([А-ЯІЇЄҐ])"/gu, "$1").replace(/,+$/, "") : rawName;
+}
+
 export function buildDescription(product, specs, lang) {
   const ua = lang === "ua";
   const purpose = ua ? specs.kind.purposeUa : specs.kind.purposeRu;
-  const name = (ua ? product.nameUa : product.nameRu) || product.nameRu;
+  const name = descriptionName(product, ua);
   const price = Math.round(Number(product.price));
   const qty = product.qty;
 
@@ -541,7 +547,7 @@ export function buildDescription(product, specs, lang) {
 // Short meta description (<=160 chars) — single language, no cross-language mixing.
 export function buildMetaDescription(product, specs, lang) {
   const ua = lang === "ua";
-  const name = (ua ? product.nameUa : product.nameRu) || product.nameRu;
+  const name = descriptionName(product, ua);
   const price = Math.round(Number(product.price));
   const tail = ua
     ? `Ціна ${price} грн без ПДВ, в наявності ${product.qty} шт. Доставка по Україні. Код ${product.sku}.`

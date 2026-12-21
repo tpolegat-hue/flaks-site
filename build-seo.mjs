@@ -1735,23 +1735,36 @@ function relatedHtml(product) {
     </section>`;
 }
 
+// Identical tool names can belong to different inventory lots. Keep their SKU
+// visible in search results, without lengthening every product title.
+const repeatedNames = new Set();
+for (const key of ["nameUa", "nameRu"]) {
+  const seen = new Set();
+  for (const product of data.products) {
+    const name = product[key];
+    if (seen.has(name)) repeatedNames.add(key + ":" + name);
+    seen.add(name);
+  }
+}
+
+function productTitle(product, lang) {
+  const ru = lang === "ru";
+  const key = ru ? "nameRu" : "nameUa";
+  const name = product[key];
+  if (repeatedNames.has(key + ":" + name)) return name + " | " + product.sku;
+  return fittingTitle([
+    name + (ru ? " купить в Украине" : " купити в Україні") + " | FLAKS",
+    name + (ru ? " купить" : " купити") + " | FLAKS",
+    product.nameUa === product.nameRu ? (ru ? "Купить " : "Купити ") + name + " | FLAKS" : name + " | FLAKS",
+  ]);
+}
+
 const productPageWrites = [];
 
 for (const product of data.products) {
   const specs = specsBySku.get(product.sku);
-  // Tool names carry the specs that identify the item, so they are never cut;
-  // what goes is the marketing clause that would be truncated away anyway. The
-  // brand stays even when nothing fits — a title without it is worth less.
-  const title = fittingTitle([
-    `${product.nameUa} купити в Україні | FLAKS`,
-    `${product.nameUa} купити | FLAKS`,
-    `${product.nameUa} | FLAKS`,
-  ]);
-  const titleRu = fittingTitle([
-    `${product.nameRu} купить в Украине | FLAKS`,
-    `${product.nameRu} купить | FLAKS`,
-    `${product.nameRu} | FLAKS`,
-  ]);
+  const title = productTitle(product, "uk");
+  const titleRu = productTitle(product, "ru");
   const description = buildMetaDescription(product, specs, "ua");
   const descriptionRu = buildMetaDescription(product, specs, "ru");
   const body = `${breadcrumbHtml(product)}

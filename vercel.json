@@ -128,6 +128,54 @@
   ],
   "redirects": [
     {
+      "source": "/products/flk-12254.html",
+      "has": [{ "type": "query", "key": "lang", "value": "ru" }],
+      "destination": "/ru/products/flk-05966.html",
+      "permanent": true
+    },
+    {
+      "source": "/products/flk-12254.html",
+      "destination": "/products/flk-05966.html",
+      "permanent": true
+    },
+    {
+      "source": "/ru/products/flk-12254.html",
+      "destination": "/ru/products/flk-05966.html",
+      "permanent": true
+    },
+    {
+      "source": "/products/flk-08324.html",
+      "has": [{ "type": "query", "key": "lang", "value": "ru" }],
+      "destination": "/ru/products/flk-08319.html",
+      "permanent": true
+    },
+    {
+      "source": "/products/flk-08324.html",
+      "destination": "/products/flk-08319.html",
+      "permanent": true
+    },
+    {
+      "source": "/ru/products/flk-08324.html",
+      "destination": "/ru/products/flk-08319.html",
+      "permanent": true
+    },
+    {
+      "source": "/products/flk-06091.html",
+      "has": [{ "type": "query", "key": "lang", "value": "ru" }],
+      "destination": "/ru/products/flk-12990.html",
+      "permanent": true
+    },
+    {
+      "source": "/products/flk-06091.html",
+      "destination": "/products/flk-12990.html",
+      "permanent": true
+    },
+    {
+      "source": "/ru/products/flk-06091.html",
+      "destination": "/ru/products/flk-12990.html",
+      "permanent": true
+    },
+    {
       "source": "/products/flk-05188.html",
       "has": [{ "type": "query", "key": "lang", "value": "ru" }],
       "destination": "/ru/products/flk-05167.html",

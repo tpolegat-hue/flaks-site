@@ -51,7 +51,10 @@
   if (initialLang === "ru") {
     document.querySelectorAll("a[data-keep-lang]").forEach((link) => {
       const url = new URL(link.getAttribute("href"), window.location.href);
-      url.searchParams.set("lang", "ru");
+      if (/^\/(catalog|products)(\/|$)/.test(url.pathname)) {
+        url.pathname = "/ru" + url.pathname;
+        url.searchParams.delete("lang");
+      } else url.searchParams.set("lang", "ru");
       link.setAttribute("href", url.pathname + url.search + url.hash);
     });
   }

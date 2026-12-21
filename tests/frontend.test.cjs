@@ -158,6 +158,8 @@ test('generated search links reach the interactive catalog and preserve language
 test('catalog loader keeps language on links before the catalog JavaScript loads', () => {
   const source = fs.readFileSync(path.join(__dirname, '../assets/catalog-loader.js'), 'utf8');
   let href = '?q=фреза%20Р6М5#catalog';
+  let category = 'catalog/sverla-kkh.html#sizes';
+  const cat = { getAttribute: () => category, setAttribute: (_, value) => { category = value; } };
   const link = { getAttribute: () => href, setAttribute: (_name, value) => { href = value; } };
   const context = {
     URL, URLSearchParams,
@@ -165,11 +167,12 @@ test('catalog loader keeps language on links before the catalog JavaScript loads
     document: {
       currentScript: undefined,
       querySelector: () => null,
-      querySelectorAll: (selector) => selector === 'a[data-keep-lang]' ? [link] : [],
+      querySelectorAll: (selector) => selector === 'a[data-keep-lang]' ? [link, cat] : [],
     },
     localStorage: { getItem: () => null },
   };
   vm.runInNewContext(source, context);
+  assert.equal(category, '/ru/catalog/sverla-kkh.html#sizes');
   assert.equal(href, '/index.html?q=%D1%84%D1%80%D0%B5%D0%B7%D0%B0+%D0%A06%D0%9C5&lang=ru#catalog');
 });
 
@@ -206,3 +209,20 @@ test('Russian catalog hub links stay inside the Russian tree', () => {
   assert.ok(categoryCards.every((href) => href.startsWith('/ru/catalog/')), categoryCards.filter((href) => !href.startsWith('/ru/catalog/')).join(', '));
 });
 
+
+test('article links follow the canonical catalog tree in both languages', () => {
+  let href = '../catalog/sverla-kkh.html?src=article#sizes';
+  const link = { getAttribute: () => href, setAttribute: (_, value) => { href = value; } };
+  let switchToUk;
+  const button = { dataset: {lang:'uk'}, addEventListener: (_, handler) => {switchToUk = handler;}, classList:{toggle(){}} };
+  const context = {
+    URL, URLSearchParams, CustomEvent: class {},
+    window: {location:{href:'https://www.flaks.com.ua/articles/konus-morze-rozmiry.html?lang=ru',search:'?lang=ru'},history:{replaceState(){}},dispatchEvent(){}},
+    document: {documentElement:{},body:{dataset:{}},querySelector:()=>null,
+      querySelectorAll: selector => selector.startsWith('a[data-keep-lang]') ? [link] : selector === '[data-lang]' ? [button] : []}
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/seo-lang-switch.js'), 'utf8'),context);
+  assert.equal(href, '/ru/catalog/sverla-kkh.html?src=article#sizes');
+  switchToUk();
+  assert.equal(href, '/catalog/sverla-kkh.html?src=article#sizes');
+});

@@ -526,7 +526,7 @@ function renderCategoryLinks() {
     .map((cat) => {
       const label = state.lang === "uk" ? cat.ua : cat.ru;
       const locale = state.lang === "uk" ? "uk-UA" : "ru-UA";
-      return `<a href="catalog/${escapeHtml(cat.slug)}.html">
+      return `<a data-keep-lang href="/catalog/${escapeHtml(cat.slug)}.html">
         <strong>${escapeHtml(label)}</strong>
         <span>${cat.count.toLocaleString(locale)}</span>
       </a>`;
@@ -739,11 +739,12 @@ function updateSearchUrl() {
 function updateLanguageLinks() {
   document.querySelectorAll("a[data-keep-lang]").forEach((link) => {
     const url = new URL(link.getAttribute("href"), window.location.href);
-    if (state.lang === "ru") {
-      url.searchParams.set("lang", "ru");
-    } else {
+    // Catalog and product translations have their own canonical paths.
+    if (/^\/(?:ru\/)?(?:catalog|products)(?:\/|$)/.test(url.pathname)) {
+      url.pathname = (state.lang === "ru" ? "/ru" : "") + url.pathname.replace(/^\/ru\//, "/");
       url.searchParams.delete("lang");
-    }
+    } else if (state.lang === "ru") url.searchParams.set("lang", "ru");
+    else url.searchParams.delete("lang");
     link.setAttribute("href", url.pathname + url.search + url.hash);
   });
 }
