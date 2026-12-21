@@ -59,7 +59,7 @@ test('every local script reference exists on disk', () => {
   for (const file of files) {
     const html = fs.readFileSync(path.join(root, file), 'utf8');
     for (const match of html.matchAll(/<script[^>]+src="([^"]+)"/g)) {
-      const src = match[1];
+      const src = match[1].split(/[?#]/, 1)[0];
       if (/^https?:/.test(src)) continue;
       const resolved = src.startsWith('/')
         ? path.join(root, src.slice(1))

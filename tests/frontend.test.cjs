@@ -158,6 +158,7 @@ test('generated search links reach the interactive catalog and preserve language
 test('catalog loader keeps language on links before the catalog JavaScript loads', () => {
   const source = fs.readFileSync(path.join(__dirname, '../assets/catalog-loader.js'), 'utf8');
   let href = '?q=фреза%20Р6М5#catalog';
+  const scripts = [];
   let category = 'catalog/sverla-kkh.html#sizes';
   const cat = { getAttribute: () => category, setAttribute: (_, value) => { category = value; } };
   const link = { getAttribute: () => href, setAttribute: (_name, value) => { href = value; } };
@@ -166,12 +167,17 @@ test('catalog loader keeps language on links before the catalog JavaScript loads
     window: { location: { href: 'https://www.flaks.com.ua/index.html?lang=ru', search: '?lang=ru', hash: '' } },
     document: {
       currentScript: undefined,
+      createElement: () => ({ dataset: {} }),
+      body: { appendChild: (script) => scripts.push(script) },
       querySelector: () => null,
       querySelectorAll: (selector) => selector === 'a[data-keep-lang]' ? [link, cat] : [],
     },
     localStorage: { getItem: () => null },
   };
   vm.runInNewContext(source, context);
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0].src, /^app\.js/);
+  assert.equal(scripts[0].dataset.translateOnly, 'ru');
   assert.equal(category, '/ru/catalog/sverla-kkh.html#sizes');
   assert.equal(href, '/index.html?q=%D1%84%D1%80%D0%B5%D0%B7%D0%B0+%D0%A06%D0%9C5&lang=ru#catalog');
 });

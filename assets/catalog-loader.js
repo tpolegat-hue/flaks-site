@@ -8,10 +8,12 @@
   const dataFile = scriptTag?.dataset.catalogData || "data.js";
   const scripts = [dataFile, "app.js"];
   let loading;
+  let translation;
 
-  function loadScript(src) {
+  function loadScript(src, translateOnly = false) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
+      if (translateOnly) script.dataset.translateOnly = "ru";
       script.src = src;
       script.async = false;
       script.onload = resolve;
@@ -23,7 +25,9 @@
   function loadCatalog() {
     if (!loading) {
       // Dynamic scripts with async=false download in parallel and execute in insertion order.
-      loading = Promise.all(scripts.map(loadScript));
+      loading = translation
+        ? Promise.all([translation, loadScript(dataFile)]).then(() => window.dispatchEvent(new Event("flaks-catalog-ready")))
+        : Promise.all(scripts.map(src => loadScript(src)));
     }
     return loading;
   }
@@ -48,6 +52,9 @@
   if (initialLang !== "uk" && initialLang !== "ru") {
     try { initialLang = localStorage.getItem("flaks-lang"); } catch { /* Optional preference. */ }
   }
+  if (params.get("lang") === "uk" || params.get("lang") === "ru") {
+    try { localStorage.setItem("flaks-lang", initialLang); } catch { /* Optional preference. */ }
+  }
   if (initialLang === "ru") {
     document.querySelectorAll("a[data-keep-lang]").forEach((link) => {
       const url = new URL(link.getAttribute("href"), window.location.href);
@@ -60,5 +67,8 @@
   }
   if (window.location.hash === "#catalog" || params.has("q")) {
     loadCatalog();
+  } else if (initialLang === "ru") {
+    // Translate navigation and the price list immediately. Stock data stays lazy.
+    translation = loadScript("app.js?v=20261221", true);
   }
 })();

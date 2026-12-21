@@ -1,4 +1,4 @@
-const data = window.FLAKS_DATA;
+let data = window.FLAKS_DATA;
 const productDiameterCache = new WeakMap();
 const productSearchTextCache = new WeakMap();
 const i18n = {
@@ -491,8 +491,10 @@ function translatePage() {
     button.classList.toggle("active", button.dataset.lang === state.lang);
   });
 
-  populateCategories();
-  renderCategoryLinks();
+  if (data) {
+    populateCategories();
+    renderCategoryLinks();
+  }
 }
 
 function populateCategories() {
@@ -766,6 +768,17 @@ function applyUrlState() {
 }
 
 function init() {
+  if (!data && document.currentScript?.dataset.translateOnly === "ru") {
+    state.lang = "ru";
+    saveLanguage(state.lang);
+    translatePage();
+    window.dispatchEvent(new CustomEvent("flaks-lang-change", { detail: { lang: state.lang } }));
+    window.addEventListener("flaks-catalog-ready", () => {
+      data = window.FLAKS_DATA;
+      init();
+    }, { once: true });
+    return;
+  }
   // A truncated or missing data.js must not leave a silently empty catalog.
   if (!data || !Array.isArray(data.products) || !data.products.length) {
     if (els.resultCount) els.resultCount.textContent = "—";
